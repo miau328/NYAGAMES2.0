@@ -1,0 +1,414 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MEOW GAMES 2.0</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+ --main:#efa4c4;
+ --bg:#eeeeF1;
+ --panel:#ffffff;
+ --text:#303039;
+ --muted:#777780;
+}
+*{box-sizing:border-box}
+body{
+ margin:0;
+ font-family:Arial,sans-serif;
+ background:var(--bg);
+ color:var(--text);
+ transition:.2s;
+}
+header{
+ background:var(--panel);
+ padding:18px;
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ border-bottom:3px solid var(--main);
+}
+.logo{font-size:21px;font-weight:bold}
+button,select,input{
+ font:inherit;
+}
+button{
+ border:0;
+ border-radius:9px;
+ padding:12px 16px;
+ background:var(--main);
+ color:white;
+ font-weight:bold;
+ cursor:pointer;
+}
+button:disabled{opacity:.5}
+main{max-width:650px;margin:25px auto;padding:15px}
+.card{
+ background:var(--panel);
+ padding:22px;
+ border-radius:13px;
+ margin-bottom:17px;
+ box-shadow:0 3px 12px #0000000c;
+}
+h2{margin-top:0}
+input,select{
+ width:100%;
+ padding:13px;
+ border:1px solid #aaa;
+ border-radius:8px;
+ background:var(--panel);
+ color:var(--text);
+ margin:8px 0 14px;
+}
+small{color:var(--muted)}
+.hidden{display:none!important}
+.menu{display:flex;gap:8px;flex-wrap:wrap}
+.menu button{flex:1}
+.theme-grid{
+ display:grid;
+ grid-template-columns:repeat(2,1fr);
+ gap:10px;
+}
+.theme-option{
+ display:flex;
+ align-items:center;
+ gap:10px;
+ background:var(--bg);
+ padding:12px;
+ border-radius:9px;
+ cursor:pointer;
+ border:2px solid transparent;
+}
+.theme-option.selected{border-color:var(--main)}
+.swatches{display:flex;gap:4px}
+.swatch{width:20px;height:20px;border-radius:50%;border:1px solid #aaa}
+#message{margin-top:12px;color:var(--muted);overflow-wrap:anywhere}
+.star{color:#f5bd22}
+footer{text-align:center;padding:25px;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="logo">★ MEOW GAMES 2.0</div>
+ <button onclick="showPage('settings')" id="settingsButton">⚙️ Settings</button>
+</header>
+
+<main>
+ <section id="loading" class="card">
+  Cargando cuenta...
+ </section>
+
+ <section id="register" class="card hidden">
+  <h2 id="registerTitle">Crear cuenta</h2>
+  <p id="registerDescription">Elige tu nombre de usuario.</p>
+  <input id="newUsername" maxlength="20" placeholder="Nombre de usuario">
+  <button id="registerButton" onclick="register()">Crear cuenta</button>
+  <div id="registerMessage"></div>
+ </section>
+
+ <section id="home" class="hidden">
+  <div class="card">
+   <h2 id="welcome">¡Bienvenido!</h2>
+   <p id="profileName"></p>
+   <p id="adminLabel"></p>
+  </div>
+  <div class="card">
+   <h2 id="homeTitle">Inicio</h2>
+   <p id="homeDescription">Bienvenido a MEOW GAMES 2.0.</p>
+   <button onclick="showPage('settings')" id="openSettings">⚙️ Settings</button>
+  </div>
+ </section>
+
+ <section id="settings" class="hidden">
+  <div class="card">
+   <h2 id="settingsTitle">⚙️ Settings</h2>
+   <div class="menu">
+    <button onclick="showPage('home')" id="homeButton">Inicio</button>
+   </div>
+  </div>
+
+  <div class="card">
+   <h2 id="themeTitle">🎨 Tema</h2>
+   <div class="theme-grid" id="themes"></div>
+  </div>
+
+  <div class="card">
+   <h2 id="usernameTitle">👤 Cambiar nombre</h2>
+   <input id="usernameInput" maxlength="20" placeholder="Nuevo nombre">
+   <button onclick="changeUsername()" id="changeButton">Guardar nombre</button>
+   <p id="usernameMessage"></p>
+  </div>
+
+  <div class="card">
+   <h2 id="languageTitle">🌎 Idioma</h2>
+   <select id="languageSelect" onchange="setLanguage(this.value)">
+    <option value="es">Español</option>
+    <option value="en">English</option>
+   </select>
+  </div>
+
+  <div class="card">
+   <h2 id="aboutTitle">ℹ️ Acerca de</h2>
+   <p>MEOW GAMES 2.0</p>
+   <small>Personaliza tu experiencia.</small>
+  </div>
+ </section>
+
+ <p id="message"></p>
+</main>
+
+<footer>MEOW GAMES 2.0 © 2026</footer>
+
+<script>
+const SUPABASE_URL = "https://kgarafymdlfcneuymkpq.supabase.co";
+const SUPABASE_KEY = "sb_publishable_byJgsZP-on-0hT1LXhpAkg_WKw-6KjZ";
+
+const db = window.supabase.createClient(
+ SUPABASE_URL,
+ SUPABASE_KEY
+);
+
+let currentProfile = null;
+
+const themes = [
+ {id:"pink",name:"Rosa y gris",a:"#efa4c4",b:"#eeeeF1",p:"#ffffff",t:"#303039"},
+ {id:"red",name:"🔴⚫ Rojo y negro",a:"#ed3038",b:"#171717",p:"#292929",t:"#ffffff"},
+ {id:"blue",name:"🔵⚪ Azul y blanco",a:"#2785ed",b:"#f1f5fa",p:"#ffffff",t:"#202b3b"},
+ {id:"purple",name:"🟣⚫ Morado y negro",a:"#a34de8",b:"#17131d",p:"#292331",t:"#ffffff"},
+ {id:"white",name:"⚪⚫ Blanco y negro",a:"#333333",b:"#eeeeee",p:"#ffffff",t:"#222222"},
+ {id:"green",name:"🟢⚪ Verde y blanco",a:"#20ae68",b:"#f0f7f2",p:"#ffffff",t:"#263a30"},
+ {id:"yellow",name:"🟡⚪ Amarillo y blanco",a:"#e5bd22",b:"#fffbea",p:"#ffffff",t:"#373222"},
+ {id:"orange",name:"🟠⚪ Naranja y blanco",a:"#ed8b28",b:"#fff5e9",p:"#ffffff",t:"#393027"}
+];
+
+const translations = {
+ es:{
+  settings:"⚙️ Configuración",
+  register:"Crear cuenta",
+  description:"Elige tu nombre de usuario.",
+  create:"Crear cuenta",
+  welcome:"¡Bienvenido!",
+  home:"Inicio",
+  homeDescription:"Bienvenido a MEOW GAMES 2.0.",
+  theme:"🎨 Tema",
+  username:"👤 Cambiar nombre",
+  save:"Guardar nombre",
+  language:"🌎 Idioma",
+  about:"ℹ️ Acerca de",
+  error:"Ha ocurrido un error.",
+  saved:"¡Nombre actualizado!",
+  invalid:"El nombre debe tener entre 3 y 20 caracteres.",
+  admin:"⭐ Administrador",
+  user:"Usuario"
+ },
+ en:{
+  settings:"⚙️ Settings",
+  register:"Create account",
+  description:"Choose your username.",
+  create:"Create account",
+  welcome:"Welcome!",
+  home:"Home",
+  homeDescription:"Welcome to MEOW GAMES 2.0.",
+  theme:"🎨 Theme",
+  username:"👤 Change username",
+  save:"Save username",
+  language:"🌎 Language",
+  about:"ℹ️ About",
+  error:"An error occurred.",
+  saved:"Username updated!",
+  invalid:"Username must be between 3 and 20 characters.",
+  admin:"⭐ Administrator",
+  user:"User"
+ }
+};
+
+let language = localStorage.getItem("meow_language") || "es";
+let selectedTheme = localStorage.getItem("meow_theme") || "pink";
+
+function tr(key){
+ return translations[language][key] || key;
+}
+
+function applyTheme(id){
+ const theme = themes.find(t=>t.id===id) || themes[0];
+ selectedTheme = theme.id;
+ document.documentElement.style.setProperty("--main",theme.a);
+ document.documentElement.style.setProperty("--bg",theme.b);
+ document.documentElement.style.setProperty("--panel",theme.p);
+ document.documentElement.style.setProperty("--text",theme.t);
+ localStorage.setItem("meow_theme",theme.id);
+ renderThemes();
+}
+
+function renderThemes(){
+ const container = document.getElementById("themes");
+ container.innerHTML = "";
+ themes.forEach(theme=>{
+  const item = document.createElement("div");
+  item.className = "theme-option" +
+   (selectedTheme===theme.id?" selected":"");
+  const swatches = document.createElement("div");
+  swatches.className = "swatches";
+  [theme.a,theme.b].forEach(color=>{
+   const s = document.createElement("span");
+   s.className = "swatch";
+   s.style.background = color;
+   swatches.appendChild(s);
+  });
+  const name = document.createElement("span");
+  name.textContent = theme.name;
+  item.append(swatches,name);
+  item.onclick = ()=>applyTheme(theme.id);
+  container.appendChild(item);
+ });
+}
+
+function setLanguage(value){
+ language = value;
+ localStorage.setItem("meow_language",value);
+ updateLanguage();
+}
+
+function updateLanguage(){
+ const ids = {
+  settingsButton:"settings",
+  registerTitle:"register",
+  registerDescription:"description",
+  registerButton:"create",
+  welcome:"welcome",
+  homeTitle:"home",
+  homeDescription:"homeDescription",
+  settingsTitle:"settings",
+  themeTitle:"theme",
+  usernameTitle:"username",
+  changeButton:"save",
+  languageTitle:"language",
+  aboutTitle:"about",
+  homeButton:"home",
+  openSettings:"settings"
+ };
+ Object.entries(ids).forEach(([id,key])=>{
+  document.getElementById(id).textContent=tr(key);
+ });
+ document.getElementById("languageSelect").value=language;
+ if(currentProfile) renderProfile();
+}
+
+function showPage(page){
+ ["home","settings"].forEach(id=>{
+  document.getElementById(id).classList.toggle("hidden",id!==page);
+ });
+}
+
+function renderProfile(){
+ if(!currentProfile)return;
+ document.getElementById("profileName").textContent =
+  "@" + currentProfile.username;
+ document.getElementById("welcome").textContent=tr("welcome");
+ document.getElementById("adminLabel").innerHTML =
+  currentProfile.is_admin
+  ? '<span class="star">⭐ '+tr("admin")+'</span>'
+  : tr("user");
+ document.getElementById("usernameInput").value =
+  currentProfile.username;
+}
+
+async function register(){
+ const username = document.getElementById("newUsername").value.trim();
+ const output = document.getElementById("registerMessage");
+ const button = document.getElementById("registerButton");
+
+ if(username.length<3 || username.length>20){
+  output.textContent=tr("invalid");
+  return;
+ }
+
+ button.disabled=true;
+ output.textContent="...";
+
+ const {data,error} = await db.rpc("register_profile",{
+  p_username:username
+ });
+
+ button.disabled=false;
+
+ if(error){
+  output.textContent=error.message;
+  return;
+ }
+
+ currentProfile=data;
+ renderProfile();
+ updateLanguage();
+ document.getElementById("register").classList.add("hidden");
+ document.getElementById("home").classList.remove("hidden");
+}
+
+async function changeUsername(){
+ const username = document.getElementById("usernameInput").value.trim();
+ const output = document.getElementById("usernameMessage");
+
+ if(username.length<3 || username.length>20){
+  output.textContent=tr("invalid");
+  return;
+ }
+
+ const button = document.getElementById("changeButton");
+ button.disabled=true;
+ output.textContent="...";
+
+ const {data,error} = await db.rpc("change_username",{
+  p_new_username:username
+ });
+
+ button.disabled=false;
+
+ if(error){
+  output.textContent=error.message;
+  return;
+ }
+
+ currentProfile.username=data.username;
+ renderProfile();
+ output.textContent=tr("saved");
+}
+
+async function start(){
+ applyTheme(selectedTheme);
+ updateLanguage();
+
+ try{
+  let {data:{session},error} = await db.auth.getSession();
+  if(error)throw error;
+
+  if(!session){
+   const result = await db.auth.signInAnonymously();
+   if(result.error)throw result.error;
+  }
+
+  const result = await db.rpc("get_my_profile");
+  if(result.error)throw result.error;
+
+  if(result.data){
+   currentProfile=result.data;
+   renderProfile();
+   document.getElementById("home").classList.remove("hidden");
+  }else{
+   document.getElementById("register").classList.remove("hidden");
+  }
+
+  document.getElementById("loading").classList.add("hidden");
+ }catch(error){
+  document.getElementById("loading").textContent =
+   "Error: "+error.message;
+ }
+}
+
+start();
+</script>
+</body>
+  </html>
+   
